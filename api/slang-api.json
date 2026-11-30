@@ -833,9 +833,17 @@
      "value": 163
     },
     {
+     "name": "HLSLMethodsMutatingByDefault",
+     "value": 164
+    },
+    {
+     "name": "ValidateWithDownstreamCompiler",
+     "value": 165
+    },
+    {
      "derived": true,
      "name": "CountOf",
-     "value": 164
+     "value": 166
     }
    ]
   },
@@ -8969,7 +8977,7 @@
      "slot": 26
     },
     {
-     "doc": "Parse slangc command line options into a SessionDesc that can be used to create a session\nwith all the compiler options specified in the command line.\n@param argc The number of command line arguments.\n@param argv An input array of command line arguments to parse.\n@param outSessionDesc A pointer to a SessionDesc struct to receive parsed session desc.\n@param outAuxAllocation Auxiliary memory allocated to hold data used in the session desc.",
+     "doc": "Parse slangc command line options into a SessionDesc that can be used to create a session\nwith the targets and compiler options specified in the command line.\n\nThe session description receives:\n- One target per `-target`. With no `-target`, targets are inferred from the extensions of\n`-o` paths, or else from a `-profile` that implies a target.\n- The target options given after a `-target`, in that target's `compilerOptionEntries`.\nTarget options are `-profile`, `-capability`, `-fp-mode`, `-whole-program`,\n`-embed-downstream-ir`, the layout options `-fvk-use-scalar-layout`, `-fvk-use-dx-layout`\nand `-fvk-use-c-layout`, and the `-emit-spirv-*` and `-emit-cpu-*` options. The\nprofile's version is also stored in `TargetDesc::profile`. A stage that the profile\nnames (for example the compute stage of `cs_6_0`) is not kept, because entry points\nsupply their own stages. Each target's `compilerOptionEntries` also repeat the session\noptions other than `-X...`.\n- Target options given before the first `-target`. With a single target, declared or\ninferred, they apply to it. With no target, they become session options for the targets\nadded to the session, except that a `-profile` fails the call. With several targets\nthey are rejected.\n- All other options, wherever they appear (for example `-I`, `-D`, `-O`, `-g`,\n`-matrix-layout-row-major`, `-r`, `-X...`), as session options.\n\nOptions that configure a compilation rather than a session are accepted and ignored, for\nexample positional input paths (source files, `.slang-module` and `.slang-lib` files, and\nthe stdin path `-` after `--`, none of which are read), `-entry`, `-stage`, `-specialize`,\n`-module-name` and `-depfile`. A module given with `-r` is instead loaded during the call\nand kept as a session option. Output paths are used only to infer a target from their\nextension when no `-target` is given, and are not retained, so `-target hlsl -o foo.spv`\nyields only the HLSL target. Only an explicit `-whole-program` selects whole-program code\ngeneration for a target. Neither an output path nor the implicit output that slangc gives\na single target with no `-o` (for example `-target spirv`, `-target metal` or\n`-target cuda`) selects it. Because the session receives no entry points or output paths,\nthe slangc checks on them, such as the error for a `-stage` with no `-entry`, are not\nmade.\n\nSome options act on this global session during the call, for example\n`-load-core-module`, `-compile-core-module`, `-save-core-module`, `-spirv-core-grammar`,\n`-default-downstream-compiler` and the `-<compiler>-path` options. Their effects are not\nundone when the call fails.\n\n@param argc The number of command line arguments.\n@param argv An input array of command line arguments to parse.\n@param outSessionDesc A pointer to a SessionDesc struct to receive parsed session desc.\n@param outAuxAllocation Auxiliary memory allocated to hold data used in the session desc.\n@return SLANG_OK on success. A failure result if `outSessionDesc->structureSize` is too\nsmall, or if the parser reports an error, for example:\n- a malformed argument: an unknown option, a missing option value, an unknown target,\nprofile, capability, stage or option value, or a `-r` module that cannot be loaded;\n- conflicting settings: a target repeated after a different `-target`, conflicting\nprofiles for a target, a `-profile` with no `-target` that implies no target, a profile\nor target option given before several targets, a capability that the profile cannot\nprovide, or options that require or exclude each other.\n\nOn any failure `outSessionDesc` is left unchanged and `outAuxAllocation` is set to null.\nNo diagnostic text is returned.",
      "name": "parseCommandLineArguments",
      "params": [
       {
@@ -11804,7 +11812,7 @@
    "method": "hasDefaultValue"
   }
  ],
- "slangVersion": "2026.20",
+ "slangVersion": "2026.22.1",
  "structs": [
   {
    "align": 4,
@@ -12836,7 +12844,7 @@
      }
     },
     {
-     "doc": "Default mode to use for floating-point operations on the target.",
+     "doc": "Default mode to use for floating-point operations on the target.\n`SLANG_FLOATING_POINT_MODE_DEFAULT` keeps the mode set by the session's\n`compilerOptionEntries` (`FloatingPointMode`), if any; any other value overrides it.\nTo get the compiler's default mode on this target when the session sets another one, add\na `FloatingPointMode` entry with value `SLANG_FLOATING_POINT_MODE_DEFAULT` to this\ntarget's `compilerOptionEntries`; that entry takes precedence over this field.",
      "name": "floatingPointMode",
      "offset": 20,
      "type": {
@@ -12848,7 +12856,7 @@
      }
     },
     {
-     "doc": "The line directive mode for output source code.",
+     "doc": "The line directive mode for output source code.\n`SLANG_LINE_DIRECTIVE_MODE_DEFAULT` keeps the mode set by the session's\n`compilerOptionEntries` (`LineDirectiveMode`), if any; any other value overrides it.\nTo get the compiler's default mode on this target when the session sets another one, add\na `LineDirectiveMode` entry with value `SLANG_LINE_DIRECTIVE_MODE_DEFAULT` to this\ntarget's `compilerOptionEntries`; that entry takes precedence over this field.",
      "name": "lineDirectiveMode",
      "offset": 24,
      "type": {
@@ -12860,7 +12868,7 @@
      }
     },
     {
-     "doc": "Whether to force `scalar` layout for glsl shader storage buffers.",
+     "doc": "Whether to force `scalar` layout for glsl shader storage buffers.\n`true` forces it, unless this target's `compilerOptionEntries` set `GLSLForceScalarLayout`\nto 0. `false` keeps the session's `GLSLForceScalarLayout` option, if any; to turn scalar\nlayout off for this target only when the session turns it on, add a\n`GLSLForceScalarLayout` entry with value 0 to this target's `compilerOptionEntries`.",
      "name": "forceGLSLScalarBufferLayout",
      "offset": 28,
      "type": {
@@ -12868,7 +12876,7 @@
      }
     },
     {
-     "doc": "Pointer to an array of compiler option entries, whose size is compilerOptionEntryCount.",
+     "doc": "Pointer to an array of compiler option entries, whose size is compilerOptionEntryCount.\nThey are applied after `floatingPointMode`, `lineDirectiveMode` and\n`forceGLSLScalarBufferLayout`, so an entry for the same option takes precedence over the\nfield.",
      "name": "compilerOptionEntries",
      "offset": 32,
      "type": {
