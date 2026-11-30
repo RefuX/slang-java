@@ -102,6 +102,14 @@ public final class IModule extends IComponentType {
     }
 
     /**
+     * The module as a {@code slang::DeclReflection*}, whose children are what the module declares.
+     * Borrowed: the module owns it.
+     */
+    public MemorySegment getModuleReflection() {
+        return io.github.refux.slang.ffi.gen.IModule.getModuleReflection(segment());
+    }
+
+    /**
      * Serializes this module's checked IR to bytes that {@code ISession.loadModuleFromIrBlob} can
      * reload without re-parsing. The bytes are only readable by a compatible Slang build — key any
      * on-disk cache by the compiler build tag.
