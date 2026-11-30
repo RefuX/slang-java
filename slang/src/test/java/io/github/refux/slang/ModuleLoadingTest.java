@@ -2,6 +2,7 @@ package io.github.refux.slang;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -97,6 +98,49 @@ class ModuleLoadingTest {
                         .create()) {
             assertEquals("lighting", session.loadModule("lighting").name());
         }
+    }
+
+    @Test
+    void declarationListsWhatTheModuleDeclaresAndNothingItImports() throws IOException {
+        Files.writeString(dir.resolve("palette.slang"), """
+                module palette;
+                public struct Swatch { public float4 colour; public uint count; }
+                """);
+        Files.writeString(dir.resolve("scene.slang"), """
+                import palette;
+                struct Item { float3 position; Swatch swatch; }
+                RWStructuredBuffer<float> output;
+
+                [shader("compute")] [numthreads(1,1,1)]
+                void main(uniform Item item) { output[0] = item.position.x + item.swatch.colour.x; }
+                """);
+        try (GlobalSession global = Slang.createGlobalSession();
+                Session session = searchPathSession(global)) {
+            DeclReflection scene = session.loadModule("scene").declaration();
+            DeclReflection palette = session.loadModule("palette").declaration();
+
+            assertEquals(DeclKind.MODULE, scene.kind());
+            assertEquals("scene", scene.name());
+            assertEquals(
+                    List.of("UNSUPPORTED_FOR_REFLECTION null", "STRUCT Item", "VARIABLE output", "FUNCTION main"),
+                    describe(scene.children()),
+                    "its import, then its own declarations, and none of palette's");
+            assertEquals(
+                    List.of("UNSUPPORTED_FOR_REFLECTION palette", "STRUCT Swatch"),
+                    describe(palette.children()),
+                    "its module statement, then its struct");
+            TypeReflection item = scene.children().get(1).getType();
+            assertNotNull(item, "a struct declaration has a type");
+            assertEquals(
+                    List.of("position", "swatch"),
+                    item.fields().stream().map(VariableReflection::getName).toList());
+        }
+    }
+
+    private static List<String> describe(List<DeclReflection> declarations) {
+        return declarations.stream()
+                .map(declaration -> declaration.kind() + " " + declaration.name())
+                .toList();
     }
 
     @Test

@@ -149,6 +149,23 @@ public final class SessionBuilder {
     }
 
     /**
+     * Makes the implicit {@code this} of HLSL methods {@code inout} by default. Has no effect on Slang
+     * or GLSL input, or on a method with an explicit mode.
+     */
+    public SessionBuilder hlslMethodsMutatingByDefault(boolean enable) {
+        return option(CompilerOptionName.HLSLMethodsMutatingByDefault, enable);
+    }
+
+    /**
+     * After Slang emits a target's code, also compiles or validates it with the target's own tool —
+     * the SPIR-V validator for {@link CompileTarget#SPIRV}, the Metal compiler for Metal. The compile
+     * fails if that tool reports an error, is missing or cannot run, or the target has none.
+     */
+    public SessionBuilder validateWithDownstreamCompiler(boolean enable) {
+        return option(CompilerOptionName.ValidateWithDownstreamCompiler, enable);
+    }
+
+    /**
      * The Slang language version to compile as, e.g. {@code 2026} — a {@code SlangLanguageVersion}
      * value. The global session's default is 2025.
      */
@@ -182,8 +199,10 @@ public final class SessionBuilder {
      * {@code slang.h} says): this overload for int and enum options.
      *
      * <p>Options that {@code TargetDesc} also carries as fields — the floating-point mode, line
-     * directive mode and GLSL scalar layout — are reapplied from each target after the session's
-     * options, so set those per target with {@link TargetOptions#option(int, int)} instead.
+     * directive mode and GLSL scalar layout — reach every target that leaves its field at the
+     * default. A target overrides them with its own field
+     * ({@link TargetOptions#forceGlslScalarBufferLayout(boolean)}) or entry
+     * ({@link TargetOptions#option(int, int)}).
      */
     public SessionBuilder option(int name, int value) {
         return option(name, value, 0);

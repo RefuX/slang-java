@@ -1,6 +1,8 @@
 package io.github.refux.slang;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -132,6 +134,72 @@ class CompilerOptionsTest {
         try (GlobalSession global = Slang.createGlobalSession()) {
             assertTrue(
                     compile(global, CompileTarget.SPIRV, COMPUTE, s -> s.extendedHlslCompatibility(true)).length > 0);
+        }
+    }
+
+    @Test
+    void hlslMethodsMutatingByDefaultIsAccepted() {
+        try (GlobalSession global = Slang.createGlobalSession()) {
+            assertTrue(compile(global, CompileTarget.SPIRV, COMPUTE, s -> s.hlslMethodsMutatingByDefault(true)).length
+                    > 0);
+        }
+    }
+
+    /** spirv-val passes the probe's SPIR-V; WGSL fails, since no natives payload ships its compiler (Tint). */
+    @Test
+    void validateWithDownstreamCompilerChecksTheEmittedCode() {
+        try (GlobalSession global = Slang.createGlobalSession()) {
+            assertTrue(compile(global, CompileTarget.SPIRV, COMPUTE, s -> s.validateWithDownstreamCompiler(true)).length
+                    > 0);
+            assertThrows(
+                    SlangException.class,
+                    () -> compile(global, CompileTarget.WGSL, COMPUTE, s -> s.validateWithDownstreamCompiler(true)));
+        }
+    }
+
+    /**
+     * A session's GLSL scalar layout reaches a target that sets none of its own, and a target's own
+     * entry overrides it: the probe's {@code float3} sits at 16 under std430 and at 4 under scalar layout.
+     */
+    @Test
+    void sessionScalarLayoutReachesATargetThatSetsNone() {
+        try (GlobalSession global = Slang.createGlobalSession()) {
+            assertEquals(16, offsetOfVector(global, s -> s.target(CompileTarget.SPIRV)));
+            assertEquals(
+                    4,
+                    offsetOfVector(
+                            global,
+                            s -> s.option(CompilerOptionName.GLSLForceScalarLayout, true)
+                                    .target(CompileTarget.SPIRV)));
+            assertEquals(
+                    16,
+                    offsetOfVector(
+                            global,
+                            s -> s.option(CompilerOptionName.GLSLForceScalarLayout, true)
+                                    .target(
+                                            CompileTarget.SPIRV,
+                                            t -> t.option(CompilerOptionName.GLSLForceScalarLayout, false))));
+        }
+    }
+
+    private static final String ROWS = """
+            struct Row { float a; float3 b; };
+            RWStructuredBuffer<Row> output;
+            [shader("compute")] [numthreads(1,1,1)]
+            void main(uint3 tid : SV_DispatchThreadID) { output[0].b = float3(1.0, 2.0, 3.0); }
+            """;
+
+    private static long offsetOfVector(GlobalSession global, UnaryOperator<SessionBuilder> configure) {
+        try (Session session = configure.apply(global.newSession()).create()) {
+            Module module = session.loadModuleFromSource("layout_probe", ROWS);
+            try (ComponentType linked =
+                    session.composite(module, module.entryPoint("main")).link()) {
+                VariableLayoutReflection output = linked.layout(0).findParameter("output");
+                assertNotNull(output, "the probe declares output");
+                TypeLayoutReflection row = output.typeLayout().getElementTypeLayout();
+                assertNotNull(row, "output is a buffer of Row");
+                return row.fields().get(1).offset();
+            }
         }
     }
 

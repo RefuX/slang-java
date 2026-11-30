@@ -78,6 +78,17 @@ public final class Module extends ComponentType {
     }
 
     /**
+     * This module as a declaration of kind {@link DeclKind#MODULE}. Its {@link DeclReflection#children()
+     * children} are what the module declares itself — structs, functions, global variables, namespaces —
+     * and nothing it imports; an {@code import} or {@code module} statement is a child of kind
+     * {@link DeclKind#UNSUPPORTED_FOR_REFLECTION}.
+     */
+    public DeclReflection declaration() {
+        session().checkThread();
+        return new DeclReflection(module().getModuleReflection(), this);
+    }
+
+    /**
      * Serializes this module's checked IR so it can be reloaded via
      * {@link Session#loadModuleFromIr(String, byte[])} without re-parsing. The bytes are only
      * readable by a compatible Slang build, so key any on-disk cache by

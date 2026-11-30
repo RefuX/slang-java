@@ -72,7 +72,11 @@ def configure_libclang():
         "/Library/Developer/CommandLineTools/usr/lib/libclang.dylib",
     ]
     candidates += sorted(glob.glob("/usr/lib/llvm-*/lib/libclang.so*"), reverse=True)
-    candidates += sorted(glob.glob("/usr/lib/*/libclang-*.so*"), reverse=True)
+    # Debian's libclang-<version>.so.1 is the C API the bindings load. Its libclang-cpp.so.<version>
+    # is clang's C++ library, which exports none of it; GitHub's ubuntu-26.04 image carries it.
+    candidates += sorted(
+        (path for path in glob.glob("/usr/lib/*/libclang-*.so*") if not Path(path).name.startswith("libclang-cpp")),
+        reverse=True)
     candidates += ["/usr/lib/libclang.so", "/usr/lib/x86_64-linux-gnu/libclang.so"]
     for cand in candidates:
         if Path(cand).exists():
