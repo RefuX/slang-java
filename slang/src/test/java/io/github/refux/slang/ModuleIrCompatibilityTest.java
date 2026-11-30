@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
+import io.github.refux.slang.ffi.ISession;
 import io.github.refux.slang.ffi.SlangNative;
 import java.io.IOException;
 import java.io.InputStream;
@@ -30,10 +31,10 @@ import org.junit.jupiter.api.Test;
  * without installing an old compiler. Slang 2026.18.3 retired format 1 altogether, so against the
  * pinned release it is the retired-format case: not even its metadata is readable.
  *
- * <p>The cross-version cases are forged instead: no released Slang writes format 2 at any module
- * version but 32, so {@link #withModuleVersion} relabels self-serialized IR. That is enough for
- * what is under test — Slang decides whether to load from the version field, before reading the
- * module itself.
+ * <p>The cross-version cases are forged instead: each Slang release writes format 2 at one module
+ * version alone, so {@link #withModuleVersion} relabels self-serialized IR. That is enough for what
+ * is under test — Slang decides whether to load from the version field, before reading the module
+ * itself.
  */
 class ModuleIrCompatibilityTest {
 
@@ -142,19 +143,40 @@ class ModuleIrCompatibilityTest {
     }
 
     /**
-     * Which versions load is Slang's call, not the binding's: a version older than the one this
-     * build writes loads when Slang still reads it. Against the pinned 2026.19, which writes 32 and
-     * reads 31 through 32, that is version 31 — which the exact-version check refused before.
+     * Which versions load is Slang's call, not the binding's: IR one version older than this build
+     * writes loads through {@link Session#loadModuleFromIr} exactly when Slang's own loader takes it.
+     * Slang reads a range of versions that upstream narrows as it likes: 2026.20 read 34 and 35, so
+     * 34 loaded, while 2026.22.1 reads 42 alone, so both refuse 41. An exact-version check in the
+     * binding fails this wherever Slang reads an older version.
      */
     @Test
-    void olderModuleVersionSlangStillReadsLoads() {
+    void anOlderModuleVersionLoadsExactlyWhenSlangReadsIt() {
         try (GlobalSession global = Slang.createGlobalSession();
                 Session session = spirvSession(global)) {
             byte[] ir = session.loadModuleFromSource("round_trip_probe", PROBE_SOURCE)
                     .serialize();
-            byte[] older = withModuleVersion(session, ir, global.supportedModuleVersion() - 1);
+            long version = global.supportedModuleVersion() - 1;
+            byte[] older = withModuleVersion(session, ir, version);
 
-            assertNotNull(session.loadModuleFromIr("older", older));
+            boolean slangReadsIt = slangLoads(session, older);
+
+            if (slangReadsIt) {
+                assertNotNull(session.loadModuleFromIr("older", older), "module version " + version);
+            } else {
+                SlangCompileException thrown =
+                        assertThrows(SlangCompileException.class, () -> session.loadModuleFromIr("older", older));
+                assertTrue(thrown.getMessage().contains("module version " + version), thrown.getMessage());
+            }
+        }
+    }
+
+    /** Whether Slang's own loader takes {@code ir}, with none of the binding's checks before it. */
+    private static boolean slangLoads(Session session, byte[] ir) {
+        try {
+            ((ISession) session.handle()).loadModuleFromIrBlob("raw", "raw.slang-module", ir);
+            return true;
+        } catch (SlangCompileException refused) {
+            return false;
         }
     }
 
