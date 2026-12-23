@@ -10312,7 +10312,7 @@
      "slot": 5
     },
     {
-     "doc": "Calculate a path combining the 'fromPath' with 'path'\n\nThe client must ensure the blob be released when no longer used, otherwise memory will leak.\n\n@param fromPathType How to interpret the from path - as a file or a directory.\n@param fromPath The from path.\n@param path Path to be determined relative to the fromPath\n@param pathOut Holds the string which is the relative path. The string is held in the blob\nzero terminated.\n@returns A `SlangResult` to indicate success or failure in loading the file.",
+     "doc": "Calculate a path combining the 'fromPath' with 'path'\n\nThe result is in simplified form: `.` and `x/..` segments are collapsed and `/` is used\nas the separator, matching what getPath() returns for PathKind::Simplified. An empty\ncombination yields \".\". Implementations of this interface must return the simplified\nspelling.\n\nThe client must ensure the blob be released when no longer used, otherwise memory will leak.\n\n@param fromPathType How to interpret the from path - as a file or a directory.\n@param fromPath The from path.\n@param path Path to be determined relative to the fromPath\n@param pathOut Holds the string which is the relative path. The string is held in the blob\nzero terminated.\n@returns `SLANG_OK` on success, or `SLANG_E_INVALID_ARG` if `fromPathType` is not a valid\n`SlangPathType`.",
      "name": "calcCombinedPath",
      "params": [
       {
@@ -11812,7 +11812,7 @@
    "method": "hasDefaultValue"
   }
  ],
- "slangVersion": "2026.22.1",
+ "slangVersion": "2026.24.2",
  "structs": [
   {
    "align": 4,
