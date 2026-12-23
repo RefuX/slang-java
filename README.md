@@ -1,15 +1,16 @@
-# slang-java
+# slang-java: Java bindings for the Slang shader compiler
 
 [![CI](https://github.com/RefuX/slang-java/actions/workflows/ci.yml/badge.svg)](https://github.com/RefuX/slang-java/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/RefuX/slang-java?include_prereleases&label=release)](https://github.com/RefuX/slang-java/releases)
 [![Maven Central](https://img.shields.io/maven-central/v/io.github.refux/slang-java?label=maven%20central)](https://central.sonatype.com/artifact/io.github.refux/slang-java)
+[![Javadoc](https://javadoc.io/badge2/io.github.refux/slang-java/javadoc.svg)](https://javadoc.io/doc/io.github.refux/slang-java)
 
-Java bindings for the [Slang](https://github.com/shader-slang/slang) shading-language compiler.
-Compile Slang source to SPIR-V, DXIL, HLSL, GLSL, WGSL, or Metal from the JVM, inspect the
-result with Slang's full reflection API, and resolve `import`s through your own code — pack
-files, classpath resources, in-memory maps. Java on the FFM API (`java.lang.foreign`):
-no JNI, no native glue of its own — it binds the official Khronos-signed Slang binaries
-directly. Windows, macOS, and Linux, on x86_64 and aarch64. Requires JDK 25+.
+Java bindings for the [Slang](https://github.com/shader-slang/slang) shading language and shader
+compiler. Compile Slang source to SPIR-V, DXIL, HLSL, GLSL, WGSL, or Metal from the JVM, inspect
+the result with Slang's full reflection API, and resolve `import`s through your own code — pack
+files, classpath resources, in-memory maps. Java on the FFM API (`java.lang.foreign`, from
+Project Panama): no JNI, no native glue of its own — it binds the official Khronos-signed Slang
+binaries directly. Windows, macOS, and Linux, on x86_64 and aarch64. Requires JDK 25+.
 
 ## Coordinates
 
